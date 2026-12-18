@@ -1,0 +1,416 @@
+/* css/base.css — Styrke & VBT Lab (Skarp Skifer/Stål + Amber/Emerald Styrkerums-UI) */
+:root {
+  --bg-page: #edf1f7;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f4f7fb;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --border-color: #d4dde8;
+  --border-strong: #94a3b8;
+
+  /* Skifer/Stål & Styrkerums-accent */
+  --accent-primary: #b45309;
+  --accent-primary-hover: #92400e;
+  --accent-primary-soft: #fef3c7;
+  --accent-secondary: #047857;
+  --accent-secondary-soft: #d1fae5;
+
+  --ok-bg: #dcfce7;
+  --ok-text: #166534;
+  --warn-bg: #fef3c7;
+  --warn-text: #92400e;
+  --err-bg: #fee2e2;
+  --err-text: #991b1b;
+
+  /* Træningszoner (60% -> 90%+ e1RM) */
+  --z1-bg: #38bdf8; --z1-soft: #e0f2fe;
+  --z2-bg: #34d399; --z2-soft: #d1fae5;
+  --z3-bg: #fbbf24; --z3-soft: #fef3c7;
+  --z4-bg: #fb923c; --z4-soft: #ffedd5;
+  --z5-bg: #f87171; --z5-soft: #fee2e2;
+  --z6-bg: #a78bfa; --z6-soft: #ede9fe;
+  --z7-bg: #64748b; --z7-soft: #f1f5f9;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0;
+  font-family: var(--font-sans); font-size: 13.5px; line-height: 1.48;
+  color: var(--text-primary); background: var(--bg-page);
+}
+button, input, select, textarea { font-family: inherit; }
+h1, h2, h3, h4, p { margin-top: 0; }
+code, .mono { font-family: var(--font-mono); font-size: 0.92em; }
+
+.mt-4 { margin-top: 4px; } .mt-8 { margin-top: 8px; } .mt-12 { margin-top: 12px; } .mt-16 { margin-top: 16px; }
+.mb-8 { margin-bottom: 8px; } .mb-12 { margin-bottom: 12px; } .mb-16 { margin-bottom: 16px; }
+.no-margin { margin: 0; } .hidden { display: none !important; }
+
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+
+/* Styrke & VBT Lab — Skifer/Stål Topbar & Aktiv Fane Accent */
+.topbar {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%) !important;
+  border-bottom: 2px solid #f59e0b !important;
+  color: #f8fafc !important;
+}
+.topbar .brand-mark {
+  background: #f59e0b !important;
+  color: #0f172a !important;
+  font-weight: 900;
+}
+.topbar .topbar-nav-btn {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: #e2e8f0 !important;
+}
+.topbar .topbar-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #ffffff !important;
+}
+.topbar .topbar-nav-btn.is-active-nav {
+  background: #f59e0b !important;
+  border-color: #f59e0b !important;
+  color: #0f172a !important;
+  font-weight: 800 !important;
+}
+.topbar .athlete-search-input {
+  background: rgba(15, 23, 42, 0.75) !important;
+  border-color: rgba(148, 163, 184, 0.35) !important;
+  color: #f8fafc !important;
+}
+.topbar .athlete-search-input::placeholder { color: #94a3b8 !important; }
+.topbar .athlete-dd-btn,
+.topbar .athlete-edit-btn,
+.topbar .cloud-db-btn {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: #e2e8f0 !important;
+}
+.topbar .badge-tag-pill {
+  background: rgba(245, 158, 11, 0.2) !important;
+  border: 1px solid rgba(245, 158, 11, 0.45) !important;
+  color: #fde68a !important;
+}
+
+/* Sub-nav & Testrunde-tabs i ren skifer/amber */
+.tab-pill.active {
+  background: #0f172a !important;
+  border-color: #0f172a !important;
+  color: #ffffff !important;
+}
+.sub-nav-btn.active {
+  background: #0f172a !important;
+  color: #ffffff !important;
+  border-color: #0f172a !important;
+}
+.btn-primary {
+  background: #0f172a !important;
+  border-color: #0f172a !important;
+  color: #ffffff !important;
+}
+.btn-primary:hover {
+  background: #1e293b !important;
+  border-color: #1e293b !important;
+}
+.btn-add-test {
+  background: #f59e0b !important;
+  border-color: #d97706 !important;
+  color: #0f172a !important;
+  font-weight: 900 !important;
+}
+
+/* Atlet Mobil Belønningskort & Træningszoner */
+.athlete-reward-box {
+  background: linear-gradient(135deg, #ecfdf5 0%, #f8fafc 100%);
+  border: 1.5px solid #10b981;
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.reward-kicker { font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #047857; }
+.reward-big-val { font-size: 25px; font-weight: 900; color: #0f172a; font-family: var(--font-mono); line-height: 1.15; }
+.reward-sub { font-size: 13px; font-weight: 700; color: #475569; font-family: var(--font-sans); }
+.reward-rel-pill { background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; }
+.athlete-reward-delta { margin-top: 8px; padding: 7px 11px; border-radius: 8px; background: #f1f5f9; border: 1px solid #cbd5e1; font-size: 12.5px; color: #0f172a; }
+.athlete-reward-delta.is-gain { background: #dcfce7; border-color: #4ade80; color: #166534; }
+.zone-strip-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.zone-mini-tile { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 4px; text-align: center; }
+.zone-mini-tile .zm-pct { font-size: 10.5px; font-weight: 800; color: #b45309; }
+.zone-mini-tile .zm-kg { font-size: 13px; font-weight: 800; color: #0f172a; font-family: var(--font-mono); }
+.qr-mode-switcher { display: flex; gap: 8px; margin-bottom: 12px; }
+.qr-mode-tab { flex: 1; padding: 9px 12px; border-radius: 9px; border: 1.5px solid #cbd5e1; background: #f8fafc; color: #334155; font-weight: 800; font-size: 12.5px; cursor: pointer; }
+.qr-mode-tab.active { border-color: #0f172a; background: #0f172a; color: #ffffff; }
+
+/* Øvelseskort & Drag-handle i Data & Tests */
+.mod-card-item {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.mod-card-item.is-completed-card {
+  border-left: 4px solid #10b981;
+}
+.dnd-handle {
+  cursor: grab;
+  color: #94a3b8;
+  font-size: 16px;
+  padding: 2px 4px;
+  user-select: none;
+}
+.dnd-handle:active { cursor: grabbing; }
+
+/* ==================== v1.7: STATIONS-IPAD & ATLET MOBIL STYRKERUMS-UI ==================== */
+html.is-ipad-mode,
+html.is-ipad-mode body {
+  background: #edf1f7 !important;
+  color: #0f172a !important;
+}
+.ipad-mobile-wrap {
+  max-width: 780px;
+  width: 100%;
+  margin: 0 auto;
+  padding-bottom: 36px;
+}
+html.is-ipad-mode .ipad-helper-shell {
+  min-height: 100dvh;
+  height: auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.ipad-dark-banner {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  border-bottom: 2.5px solid #f59e0b;
+  border-radius: 12px;
+  padding: 11px 15px;
+  color: #f8fafc;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14);
+}
+.ipad-station-tab.active {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%) !important;
+  border-color: #f59e0b !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.22) !important;
+}
+.ipad-station-tab.active .ist-num {
+  background: #f59e0b !important;
+  color: #0f172a !important;
+}
+.ipad-ath-btn.active {
+  background: #0f172a !important;
+  color: #ffffff !important;
+  border-left: 4px solid #f59e0b !important;
+}
+.ipad-ath-btn.active .ipad-ath-val {
+  color: #fde68a !important;
+}
+.ipad-sets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+  gap: 10px;
+}
+.ipad-bio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+.ipad-set-tile {
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 11px;
+  padding: 11px 12px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.ipad-set-tile.is-best-set {
+  background: #ecfdf5;
+  border-color: #10b981;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.12);
+}
+.ipad-set-tile.is-excluded-set {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  opacity: 0.68;
+}
+.ipad-tile-lbl {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #334155;
+}
+.ipad-sub-lbl {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+.ipad-touch-inp {
+  width: 100%;
+  height: 44px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1.5px solid #94a3b8;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-weight: 800;
+  text-align: center;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.ipad-touch-inp:focus {
+  outline: none;
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+}
+.ipad-vbt-panel {
+  background: #f1f5f9;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 13px 14px;
+}
+.ipad-self-pick-btn {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 13px 15px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 15px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.ipad-self-pick-btn:hover,
+.ipad-self-pick-btn:active {
+  background: #fef3c7;
+  border-color: #f59e0b;
+}
+.mt-14 { margin-top: 14px; }
+
+/* ==================== v2.0: ATLET QR-POSTER, HURTIG ENKELT-QR & CENTRAL ADGANGSLÅS ==================== */
+.ipad-poster-tab {
+  border-color: #f59e0b !important;
+  background: #fef3c7 !important;
+  color: #92400e !important;
+}
+.ipad-poster-tab.active {
+  background: linear-gradient(135deg, #b45309 0%, #92400e 100%) !important;
+  border-color: #f59e0b !important;
+  color: #ffffff !important;
+}
+.ipad-qr-poster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 12px;
+}
+.ipad-poster-card {
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 11px 11px 9px;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+}
+.ipad-poster-card:hover,
+.ipad-poster-card:active {
+  border-color: #f59e0b;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.18);
+  transform: translateY(-1px);
+}
+.ipad-poster-card.is-all-done {
+  border-color: #10b981;
+  background: #f0fdf4;
+}
+.ipad-poster-card.is-blocked {
+  opacity: 0.55;
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+.ipc-name {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #0f172a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ipc-qr-wrap svg {
+  width: 146px;
+  height: 146px;
+  margin: 0 auto;
+  display: block;
+}
+.ipad-quick-qr-btn {
+  border: none;
+  border-left: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #0f172a;
+  width: 40px;
+  font-size: 15px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s ease;
+}
+.ipad-quick-qr-btn:hover,
+.ipad-quick-qr-btn:active {
+  background: #fef3c7;
+}
+.ipad-qr-spotlight-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.ipad-qr-spotlight-card {
+  width: 100%;
+  max-width: 440px;
+  background: #ffffff;
+  border: 2px solid #f59e0b;
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.45);
+}
+
+@media print {
+  html.is-ipad-mode .ipad-dark-banner,
+  html.is-ipad-mode .ipad-station-tabs-bar,
+  html.is-ipad-mode #posterSearchInp,
+  html.is-ipad-mode #ipadPrintPosterBtn,
+  html.is-ipad-mode .ipc-lock-btn {
+    display: none !important;
+  }
+  html.is-ipad-mode .ipad-qr-poster-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  html.is-ipad-mode .ipad-poster-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    box-shadow: none !important;
+  }
+}
