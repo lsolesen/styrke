@@ -636,7 +636,18 @@ function serializeMetaForCloud(state) {
       knownTeamCategories: state.labSettings?.knownTeamCategories || [],
       dismissedMergePairs: state.labSettings?.dismissedMergePairs || [],
       doNotMergeIds: state.labSettings?.doNotMergeIds || [],
-      orgName: state.labSettings?.branding?.orgName || ""
+      orgName: state.labSettings?.branding?.orgName || "",
+      showLogoOnReport: state.labSettings?.branding?.showLogoOnReport !== false,
+      customLogoDataUrl: String(state.labSettings?.branding?.customLogoDataUrl || "").length <= 180000
+        ? (state.labSettings?.branding?.customLogoDataUrl || "")
+        : "",
+      programData: (() => {
+        const pd = state.labSettings?.programData;
+        if (!pd || typeof pd !== "object") return null;
+        const copy = { ...pd };
+        if (String(copy.programLogoDataUrl || "").length > 90000) copy.programLogoDataUrl = "";
+        return copy;
+      })()
     },
     deletedIds: {
       athletes: Array.from(new Set((state.deletedIds?.athletes || []).map(String))),

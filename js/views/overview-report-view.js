@@ -3,9 +3,9 @@ import {
   getAllTestModules,
   getDisciplineById,
   STATIC_DEFAULT_LOGO_CANDIDATES
-} from "../storage.js?v=13";
-import { renderMiniSparkBars } from "../charts-svg.js?v=13";
-import { DEFAULT_MVT_BY_EXERCISE, TRAINING_ZONE_PCTS, evaluateVbtProfile, renderLoadVelocitySvg } from "../strength-vbt-engine.js?v=13";
+} from "../storage.js?v=19";
+import { renderMiniSparkBars } from "../charts-svg.js?v=19";
+import { DEFAULT_MVT_BY_EXERCISE, TRAINING_ZONE_PCTS, evaluateVbtProfile, renderLoadVelocitySvg } from "../strength-vbt-engine.js?v=19";
 
 let reportCompareMode = "first_to_last"; // 'first_to_last' | 'prev_to_last'
 let excludedTestIds = new Set();

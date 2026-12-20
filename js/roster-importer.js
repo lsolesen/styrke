@@ -4,7 +4,7 @@ import {
   teamCategoryToDefaultAthleteCategory,
   syncPlannedRoundsToAthlete,
   uid
-} from "./storage.js?v=13";
+} from "./storage.js?v=19";
 
 const DA_ROUND_MONTHS = ["Jan", "Feb", "Mar", "Apr", "Maj", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dec"];
 
@@ -157,22 +157,143 @@ export function makeCanonicalMergePairKey(idA, idB) {
   return [String(idA || ""), String(idB || "")].sort().join("::");
 }
 
+function isRealSurnameToken(tok) {
+  return typeof tok === "string" && tok.length >= 2;
+}
+
+export function extractAthleteCohortYears(ath, teamDateByTagLow = null) {
+  const years = new Set();
+  for (const rawTg of (ath?.profile?.tags || [])) {
+    const s = String(rawTg || "");
+    const tl = s.trim().toLowerCase();
+    if (teamDateByTagLow && tl && teamDateByTagLow.has(tl)) {
+      const yr = parseInt(String(teamDateByTagLow.get(tl)).slice(0, 4), 10);
+      if (yr >= 1990 && yr <= 2100) years.add(yr);
+    }
+    // 1. Eksplicitte 4-cifrede årstal (fx F2019, E2024, 2026)
+    for (const m of s.matchAll(/(?:[FEfe]\s*)?(20\d{2})\b/g)) {
+      years.add(parseInt(m[1], 10));
+    }
+    // 2. Sæsonspænd (fx 25/26 eller 19-20)
+    for (const m of s.matchAll(/\b(\d{2})\s*[/-]\s*(\d{2})\b/g)) {
+      const y1 = parseInt(m[1], 10);
+      const y2 = parseInt(m[2], 10);
+      if (Math.abs(y2 - y1) === 1) {
+        years.add(2000 + y1);
+        years.add(2000 + y2);
+      }
+    }
+    // 3. Kort sæsonkode på hold/tag (fx F26, E23, F19)
+    for (const m of s.matchAll(/\b[FEfe](\d{2})\b/g)) {
+      years.add(2000 + parseInt(m[1], 10));
+    }
+  }
+  for (const tst of (ath?.tests || [])) {
+    const dYr = parseInt(String(tst?.date || "").slice(0, 4), 10);
+    if (dYr >= 1990 && dYr <= 2100) years.add(dYr);
+    const rl = String(tst?.roundLabel || tst?.name || "");
+    for (const m of rl.matchAll(/\b[FEfe](\d{2})\b/g)) {
+      years.add(2000 + parseInt(m[1], 10));
+    }
+    for (const m of rl.matchAll(/\b(20\d{2})\b/g)) {
+      years.add(parseInt(m[1], 10));
+    }
+  }
+  return years;
+}
+
+export function compareAthleteTeamAndYearContext(athA, athB, teamDateByTagLow = null) {
+  const tagsA = (athA?.profile?.tags || []).map((t) => String(t || "").trim()).filter(Boolean);
+  const tagsB = (athB?.profile?.tags || []).map((t) => String(t || "").trim()).filter(Boolean);
+  const lowB = new Set(tagsB.map((t) => t.toLowerCase()));
+  const sharedTeams = tagsA.filter((t) => lowB.has(t.toLowerCase()));
+  const sameTeam = sharedTeams.length > 0;
+
+  const yearsA = extractAthleteCohortYears(athA, teamDateByTagLow);
+  const yearsB = extractAthleteCohortYears(athB, teamDateByTagLow);
+  const sharedYears = [...yearsA].filter((y) => yearsB.has(y)).sort();
+  const sameYear = sharedYears.length > 0;
+  const differentYears = !sameYear && yearsA.size > 0 && yearsB.size > 0;
+
+  let minYearGap = null;
+  if (differentYears) {
+    for (const ya of yearsA) {
+      for (const yb of yearsB) {
+        const g = Math.abs(ya - yb);
+        if (minYearGap === null || g < minYearGap) minYearGap = g;
+      }
+    }
+  }
+
+  return {
+    sameTeam,
+    sharedTeams,
+    sameYear,
+    sharedYears,
+    differentYears,
+    minYearGap,
+    yearsA: [...yearsA].sort(),
+    yearsB: [...yearsB].sort()
+  };
+}
+
 export function computeNameMatchScore(nameA, candidateAth) {
   const nA = normName(nameA);
   const nB = normName(candidateAth?.profile?.name);
-  if (!nA || !nB) return { score: 0, reason: "" };
-  if (nA === nB) return { score: 1.0, reason: "Eksakt navnematch" };
+  if (!nA || !nB) return { score: 0, reason: "", isFullNameMatch: false, isFirstNameOnly: false };
 
-  const tokA = nA.split(" ");
-  const tokB = nB.split(" ");
-  if (tokA.length >= 2 && tokB.length >= 2 && tokA[0] === tokB[0] && tokA[tokA.length - 1] === tokB[tokB.length - 1]) {
-    return { score: 0.92, reason: "Samme for- og efternavn" };
+  const tokA = nA.split(" ").filter(Boolean);
+  const tokB = nB.split(" ").filter(Boolean);
+  const hasSurnameA = tokA.length >= 2 && isRealSurnameToken(tokA[tokA.length - 1]);
+  const hasSurnameB = tokB.length >= 2 && isRealSurnameToken(tokB[tokB.length - 1]);
+  const bothHaveFullNames = hasSurnameA && hasSurnameB;
+
+  if (nA === nB) {
+    if (bothHaveFullNames) {
+      return { score: 1.0, reason: "Eksakt fuldt navn", isFullNameMatch: true, isFirstNameOnly: false };
+    }
+    return { score: 0.84, reason: "Kun fornavn / kort navn", isFullNameMatch: false, isFirstNameOnly: true };
   }
+
+  // Hvis begge har fornavn + 1-bogstavs initial, og initialerne er FORSKELLIGE (fx "Freja A" vs "Freja H") -> aldrig samme person
+  if (
+    tokA.length === 2 &&
+    tokB.length === 2 &&
+    tokA[0] === tokB[0] &&
+    tokA[1].length === 1 &&
+    tokB[1].length === 1 &&
+    tokA[1] !== tokB[1]
+  ) {
+    return { score: 0, reason: "", isFullNameMatch: false, isFirstNameOnly: false };
+  }
+
+  if (bothHaveFullNames && tokA[0] === tokB[0] && tokA[tokA.length - 1] === tokB[tokB.length - 1]) {
+    return { score: 0.95, reason: "Samme for- og efternavn", isFullNameMatch: true, isFirstNameOnly: false };
+  }
+
+  // Fornavn + forbogstav på efternavn matcher fuldt efternavn (fx "Caroline O" <-> "Caroline Olsen")
+  if (
+    tokA.length >= 2 &&
+    tokB.length >= 2 &&
+    tokA[0] === tokB[0] &&
+    ((tokA[tokA.length - 1].length === 1 && tokB[tokB.length - 1].startsWith(tokA[tokA.length - 1])) ||
+      (tokB[tokB.length - 1].length === 1 && tokA[tokA.length - 1].startsWith(tokB[tokB.length - 1])))
+  ) {
+    return { score: 0.88, reason: "Fornavn + efternavns-initial", isFullNameMatch: false, isFirstNameOnly: false };
+  }
+
   if ((tokA.length === 1 && tokB[0] === tokA[0]) || (tokB.length === 1 && tokA[0] === tokB[0])) {
-    return { score: 0.80, reason: "Fornavns-match" };
+    return { score: 0.80, reason: "Kun fornavns-match", isFullNameMatch: false, isFirstNameOnly: true };
   }
+
   const sim = diceSimilarity(nA, nB);
-  return { score: sim, reason: sim >= 0.82 ? "Tæt stavemåde" : "Navnelighed" };
+  const fullFuzzy = bothHaveFullNames && sim >= 0.86;
+  return {
+    score: sim,
+    reason: sim >= 0.82 ? "Tæt stavemåde" : "Navnelighed",
+    isFullNameMatch: fullFuzzy,
+    isFirstNameOnly: !bothHaveFullNames
+  };
 }
 
 const _mergeSuggestionsCache = new Map();
@@ -189,7 +310,14 @@ export function findTeamMergeSuggestions(athletes, options = {}) {
     : (Array.isArray(labSettings?.doNotMergeIds) ? labSettings.doNotMergeIds : []);
   const includeDismissed = Boolean(options?.includeDismissed);
 
+  const teamDateByTagLow = new Map();
+  for (const tm of (labSettings?.teams || [])) {
+    const tl = String(tm?.tag || tm?.name || "").trim().toLowerCase();
+    if (tl && tm?.createdAt) teamDateByTagLow.set(tl, String(tm.createdAt));
+  }
+
   const sig = [
+    "V2_COHORT",
     includeDismissed ? "ALL" : "ACT",
     dismissedPairs.length,
     dismissedPairs[dismissedPairs.length - 1] || "",
@@ -213,30 +341,74 @@ export function findTeamMergeSuggestions(athletes, options = {}) {
       const isLockedPerson = lockedIdSet.has(String(a.id)) || lockedIdSet.has(String(b.id));
       if (!includeDismissed && (isDismissedPair || isLockedPerson)) continue;
 
+      // Køn-tjek: hvis begge har eksplicit forskelligt køn, spring kun fornavns-støj over medmindre fuldt navn eller fødselsdato matcher
+      const sexDiffers = a.profile?.sex && b.profile?.sex && a.profile.sex !== b.profile.sex;
+
       const mAB = computeNameMatchScore(a.profile?.name, b);
       const mBA = computeNameMatchScore(b.profile?.name, a);
-      const nameScore = Math.max(mAB.score, mBA.score);
-      const baseReason = mAB.score >= mBA.score ? mAB.reason : mBA.reason;
+      const bestMatch = mAB.score >= mBA.score ? mAB : mBA;
+      const nameScore = bestMatch.score;
+      if (nameScore < 0.72) continue;
 
       const dobCmp = compareAthleteDobs(a.profile?.dob, b.profile?.dob);
-      let adjustedScore = nameScore;
-      let dobBadge = "";
+      if (sexDiffers && !bestMatch.isFullNameMatch && dobCmp.status !== "exact_match") continue;
 
-      if (dobCmp.status === "exact_match" && nameScore >= 0.65) {
-        adjustedScore = Math.min(1.0, Math.max(nameScore + 0.08, 0.88));
+      const ctx = compareAthleteTeamAndYearContext(a, b, teamDateByTagLow);
+
+      let dobBadge = "";
+      if (dobCmp.status === "exact_match") {
         dobBadge = `🎂 Samme fødselsdato (${dobCmp.dA})`;
-      } else if (dobCmp.status === "near_typo" && nameScore >= 0.78) {
-        adjustedScore = Math.min(0.96, nameScore + 0.02);
+      } else if (dobCmp.status === "near_typo") {
         dobBadge = `📅 Tjek fødselsdato (${dobCmp.dA} vs. ${dobCmp.dB})`;
       } else if (dobCmp.status === "different") {
-        if (nameScore < 0.96) continue;
-        adjustedScore = 0.79;
+        if (!bestMatch.isFullNameMatch && !ctx.sameTeam) continue;
         dobBadge = `⚠️ Forskellig fødselsdato (${dobCmp.dA} ≠ ${dobCmp.dB})`;
       } else if (dobCmp.status === "one_missing") {
         dobBadge = `📅 Fødselsdato kun på én (${dobCmp.dA || dobCmp.dB})`;
       }
 
-      if (adjustedScore >= 0.78) {
+      let contextBadge = "";
+      let contextKind = "neutral"; // 'same_team' | 'same_year' | 'diff_year' | 'neutral'
+      if (ctx.sameTeam) {
+        const shortTm = String(ctx.sharedTeams[0] || "").replace(/^VIH Styrketræning\//i, "");
+        contextBadge = `🏟️ Samme hold (${shortTm})`;
+        contextKind = "same_team";
+      } else if (ctx.sameYear) {
+        contextBadge = `📅 Samme årgang (${ctx.sharedYears.join("/")})`;
+        contextKind = "same_year";
+      } else if (ctx.differentYears) {
+        contextBadge = `⏳ Forskellige år (${ctx.yearsA[0]} vs. ${ctx.yearsB[0]})`;
+        contextKind = "diff_year";
+      }
+
+      // Prioriteringslogik:
+      // HØJ PRIORITET ('high'):
+      //   1. Fornavn + efternavn matcher (uanset om personen gik på flere hold/år)
+      //   2. Samme fødselsdato
+      //   3. Samme hold ELLER samme årgang (også selvom kun fornavn / kort navn er tastet ind)
+      // LAV PRIORITET ('low' — gemmes som standard væk under filterknap):
+      //   - Kun fornavns-match / kort navn på tværs af FORSKELLIGE år (eller uden fælles år/hold), eller forskellig fødselsdato
+      const hasExactDob = dobCmp.status === "exact_match";
+      const hasDiffDob = dobCmp.status === "different";
+
+      let priorityTier = "low";
+      let priorityScore = nameScore * 100;
+
+      if (!hasDiffDob && (bestMatch.isFullNameMatch || hasExactDob || ctx.sameTeam || ctx.sameYear)) {
+        priorityTier = "high";
+        if (bestMatch.isFullNameMatch && ctx.sameTeam) priorityScore = 195 + nameScore;
+        else if (bestMatch.isFullNameMatch && ctx.sameYear) priorityScore = 188 + nameScore;
+        else if (hasExactDob) priorityScore = 184 + nameScore;
+        else if (bestMatch.isFullNameMatch) priorityScore = 176 + nameScore;
+        else if (ctx.sameTeam) priorityScore = 165 + nameScore;
+        else if (ctx.sameYear) priorityScore = 155 + nameScore;
+      } else {
+        priorityTier = "low";
+        const gapPenalty = ctx.minYearGap ? Math.min(25, ctx.minYearGap * 3) : 8;
+        priorityScore = 80 + nameScore * 20 - gapPenalty - (hasDiffDob ? 25 : 0);
+      }
+
+      if (nameScore >= 0.78 || (hasExactDob && nameScore >= 0.65)) {
         const richnessA = (a.profile?.name || "").trim().length + (dobCmp.dA ? 8 : 0) + Math.min(6, (a.tests || []).length * 2);
         const richnessB = (b.profile?.name || "").trim().length + (dobCmp.dB ? 8 : 0) + Math.min(6, (b.tests || []).length * 2);
         const keep = richnessA >= richnessB ? a : b;
@@ -245,8 +417,17 @@ export function findTeamMergeSuggestions(athletes, options = {}) {
           pairKey: canonicalKey,
           keepAth: keep,
           mergeAth: dup,
-          score: adjustedScore,
-          reason: baseReason || "Navnelighed",
+          score: priorityScore,
+          nameScore,
+          priorityTier,
+          isFullNameMatch: bestMatch.isFullNameMatch,
+          isFirstNameOnly: bestMatch.isFirstNameOnly,
+          sameTeam: ctx.sameTeam,
+          sameYear: ctx.sameYear,
+          differentYears: ctx.differentYears,
+          contextKind,
+          contextBadge,
+          reason: bestMatch.reason || "Navnelighed",
           dobStatus: dobCmp.status,
           dobBadge,
           isDismissedPair,

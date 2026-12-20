@@ -8056,3 +8056,8 @@ details.test-module-details[open] .tmc-closed-only-pills {
   color: #075985;
   font-weight: 800;
 }
+
+.athlete-dd-menu.tag-picker-menu {
+  max-height: none;
+  overflow: hidden;
+}

@@ -2,8 +2,8 @@
 // 1. Hold: Før vs. Efter (Parret fremgang på tværs af alle øvelser, Podium & Komplet Holdtabel m. CSV-eksport)
 // 2. Årgangs-duel (Hold A vs. Hold B — Før, Efter & Fremgang side om side)
 // 3. Alle tiders rangliste & Kropsvægt (Top 15 + SBD-Total + Relativ styrke + Scatterplot)
-import { getAllTestModules } from "../storage.js?v=13";
-import { renderScatterPlotSvg } from "../charts-svg.js?v=13";
+import { getAllTestModules } from "../storage.js?v=19";
+import { renderScatterPlotSvg } from "../charts-svg.js?v=19";
 
 function esc(s) {
   return String(s ?? "")

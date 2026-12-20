@@ -1,18 +1,18 @@
 // sw.js — Offline-First PWA Service Worker til Styrke & VBT Lab (v1.9)
-const APP_VERSION = "v2.2.2";
-const CACHE_NAME = "styrke-vbt-lab-cache-v13";
+const APP_VERSION = "v2.4.3";
+const CACHE_NAME = "styrke-vbt-lab-cache-v19";
 const PRECACHE_ASSETS = [
   "./", "./index.html", "./manifest.json", "./assets/pwa-icon.svg", "./assets/logo.svg",
-  "./css/base.css?v=13", "./css/layout.css?v=13", "./css/components.css?v=13",
-  "./css/charts.css?v=13", "./css/feedback-print.css?v=13",
-  "./js/app.js?v=13", "./js/storage.js?v=13", "./js/strength-vbt-engine.js?v=13",
-  "./js/roster-importer.js?v=13", "./js/charts-svg.js?v=13", "./js/cloud-sync.js?v=13",
-  "./js/ipad-helper.js?v=13", "./js/focus-guard.js?v=13", "./js/qr-svg.js?v=13",
-  "./js/dnd-sortable.js?v=13", "./js/tester-combo.js?v=13", "./js/tag-picker.js?v=13",
-  "./js/views/data-view.js?v=13", "./js/views/profile-view.js?v=13",
-  "./js/views/overview-report-view.js?v=13", "./js/views/teams-floor-view.js?v=13",
-  "./js/views/lab-analytics-view.js?v=13", "./js/views/tests-hub-view.js?v=13",
-  "./js/views/users-view.js?v=13"
+  "./css/base.css?v=19", "./css/layout.css?v=19", "./css/components.css?v=19",
+  "./css/charts.css?v=19", "./css/feedback-print.css?v=19", "./css/program-print.css?v=19",
+  "./js/app.js?v=19", "./js/storage.js?v=19", "./js/strength-vbt-engine.js?v=19",
+  "./js/roster-importer.js?v=19", "./js/charts-svg.js?v=19", "./js/cloud-sync.js?v=19",
+  "./js/ipad-helper.js?v=19", "./js/focus-guard.js?v=19", "./js/qr-svg.js?v=19",
+  "./js/dnd-sortable.js?v=19", "./js/tester-combo.js?v=19", "./js/tag-picker.js?v=19",
+  "./js/views/data-view.js?v=19", "./js/views/profile-view.js?v=19",
+  "./js/views/overview-report-view.js?v=19", "./js/views/teams-floor-view.js?v=19",
+  "./js/views/lab-analytics-view.js?v=19", "./js/views/tests-hub-view.js?v=19",
+  "./js/views/users-view.js?v=19", "./js/program-engine.js?v=19", "./js/views/program-view.js?v=19"
 ];
 
 function isCacheableStaticCdn(url) {

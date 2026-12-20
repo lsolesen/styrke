@@ -2,13 +2,13 @@
 // Dual Live-Indtastning via Firestore (`styrke_live_captures`):
 // 1. 📱 Stations-iPad Mode (role=station): Ved racket/dynamometeret — deltagerliste + store touch-venlige sæt-kort (RM-sæt, OneRep VBT Load-Velocity, Kropsvægt/Weighted, Hånddynamometer H/V).
 // 2. 🤳 Atlet Mobil Mode (role=athlete): Fælles Hold-QR eller personlig QR — atleten ser kun sit eget testkort, taster dagens vægt + sæt ind og får øjeblikkelig e1RM, relativ styrke (× KV), træningszoner, Load-Velocity-graf & Før/Efter-fremgang!
-import { generateQrSvg } from "./qr-svg.js?v=13";
-import { getFirestoreForLiveCapture } from "./cloud-sync.js?v=13";
+import { generateQrSvg } from "./qr-svg.js?v=19";
+import { getFirestoreForLiveCapture } from "./cloud-sync.js?v=19";
 import {
   getModuleById,
   isDefaultFloorIpadModule,
   recomputeTestSessionMetrics
-} from "./storage.js?v=13";
+} from "./storage.js?v=19";
 import {
   DEFAULT_MVT_BY_EXERCISE,
   evaluateRmSets,
@@ -16,7 +16,7 @@ import {
   evaluateBodyweightExercise,
   evaluateHandDynamometer,
   renderLoadVelocitySvg
-} from "./strength-vbt-engine.js?v=13";
+} from "./strength-vbt-engine.js?v=19";
 
 export const WORKSPACE_COLLECTION = "styrke_lab_workspaces";
 export const LIVE_COLLECTION = "styrke_live_captures";
@@ -1969,7 +1969,11 @@ export async function initIpadHelperMode() {
         `;
         const sInp = root.querySelector("#selfAthSearchInp");
         if (sInp) {
-          sInp.oninput = () => { athSearchFilter = sInp.value; renderIpadUi(); };
+          sInp.oninput = () => {
+            athSearchFilter = sInp.value;
+            clearTimeout(window._ipadSearchTimer1);
+            window._ipadSearchTimer1 = setTimeout(() => renderIpadUi(), 130);
+          };
         }
         root.querySelectorAll("[data-pickselfath]").forEach((b) => {
           b.onclick = () => {
@@ -2419,12 +2423,15 @@ export async function initIpadHelperMode() {
     if (pSearch) {
       pSearch.oninput = () => {
         posterSearchQuery = pSearch.value;
-        renderIpadUi();
-        const reInp = root.querySelector("#posterSearchInp");
-        if (reInp) {
-          reInp.focus();
-          reInp.setSelectionRange(reInp.value.length, reInp.value.length);
-        }
+        clearTimeout(window._ipadSearchTimer2);
+        window._ipadSearchTimer2 = setTimeout(() => {
+          renderIpadUi();
+          const reInp = root.querySelector("#posterSearchInp");
+          if (reInp) {
+            reInp.focus();
+            reInp.setSelectionRange(reInp.value.length, reInp.value.length);
+          }
+        }, 130);
       };
     }
     root.querySelectorAll("[data-toggle-athlock]").forEach((btn) => {

@@ -1,4 +1,4 @@
-import { mergeAthletesInState } from "./roster-importer.js?v=13";
+import { mergeAthletesInState } from "./roster-importer.js?v=19";
 // js/app.js — Hovedcontroller til Styrke & VBT Lab (PWA, Local-First + Multi-Window Sync, Firestore styrke_lab_workspaces & iPad QR)
 import {
   STORAGE_KEY,
@@ -34,8 +34,8 @@ import {
   upsertPlannedRoundOnTeam,
   syncTeamPlannedRoundsForAllTags,
   uid
-} from "./storage.js?v=13";
-import { installGlobalFocusGuard } from "./focus-guard.js?v=13";
+} from "./storage.js?v=19";
+import { installGlobalFocusGuard } from "./focus-guard.js?v=19";
 import {
   loadCloudConfig,
   saveCloudConfig,
@@ -56,22 +56,23 @@ import {
   unmarkAthleteDeleted,
   signInWithGoogle,
   signOutFromGoogle
-} from "./cloud-sync.js?v=13";
+} from "./cloud-sync.js?v=19";
 import {
   isIpadHelperMode,
   initIpadHelperMode,
   openHostIpadQrModal,
   cleanupExpiredLiveCaptures,
   buildFirestoreSecurityRulesSnippet
-} from "./ipad-helper.js?v=13";
+} from "./ipad-helper.js?v=19";
 
-import { renderDataView } from "./views/data-view.js?v=13";
-import { renderProfileView } from "./views/profile-view.js?v=13";
-import { renderOverviewReportView } from "./views/overview-report-view.js?v=13";
-import { renderTeamsFloorView, openTeamsMergeForTeam, openTeamImportDrawer } from "./views/teams-floor-view.js?v=13";
-import { renderLabAnalyticsView, setLabPageMode } from "./views/lab-analytics-view.js?v=13";
-import { renderTestsHubView, setTestsHubActiveTeam } from "./views/tests-hub-view.js?v=13";
-import { renderUsersView, setUsersViewTeamFilter, clearUsersFromTeamsFlag } from "./views/users-view.js?v=13";
+import { renderDataView } from "./views/data-view.js?v=19";
+import { renderProfileView } from "./views/profile-view.js?v=19";
+import { renderOverviewReportView } from "./views/overview-report-view.js?v=19";
+import { renderTeamsFloorView, openTeamsMergeForTeam, openTeamImportDrawer } from "./views/teams-floor-view.js?v=19";
+import { renderLabAnalyticsView, setLabPageMode } from "./views/lab-analytics-view.js?v=19";
+import { renderTestsHubView, setTestsHubActiveTeam } from "./views/tests-hub-view.js?v=19";
+import { renderUsersView, setUsersViewTeamFilter, clearUsersFromTeamsFlag } from "./views/users-view.js?v=19";
+import { renderProgramView, isTmQrKioskMode, initTmQrKioskMode } from "./views/program-view.js?v=19";
 
 function esc(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -285,6 +286,7 @@ function renderTopbar(athlete) {
     tests: "openTestsHubBtn",
     teams: "openTeamsFloorBtn",
     users: "openUsersPageBtn",
+    program: "openProgramPageBtn",
     lab: "openLabPageBtn",
     qc: "openEquipQcPageBtn"
   };
@@ -305,6 +307,7 @@ function renderTopbar(athlete) {
       tests: "📋 Tests (Testrunder & Stationer)",
       teams: "🏟️ Hold & Standardpakker",
       users: "👤 Udøvere",
+      program: "🗓️ Program",
       lab: "📊 Analyse",
       qc: "🔬 Udstyr"
     };
@@ -351,6 +354,7 @@ function renderTestTabs(athlete, activeTest) {
   document.getElementById("labPageSection").classList.toggle("hidden", activeHubPage !== "lab" && activeHubPage !== "qc");
   document.getElementById("testsHubPageSection").classList.toggle("hidden", activeHubPage !== "tests");
   document.getElementById("usersPageSection").classList.toggle("hidden", activeHubPage !== "users");
+  document.getElementById("programPageSection").classList.toggle("hidden", activeHubPage !== "program");
 
   if (hideWs || !athlete) return;
 
@@ -474,7 +478,16 @@ export function renderApp() {
     return;
   }
 
-  if (activeHubPage === "lab" || activeHubPage === "qc") {
+  if (activeHubPage === "program") {
+    renderProgramView({
+      container: document.getElementById("programPageContent"),
+      state,
+      onMutate: (opts) => persistAndSync(opts)
+    });
+    return;
+  }
+
+    if (activeHubPage === "lab" || activeHubPage === "qc") {
     setLabPageMode(activeHubPage);
     renderLabAnalyticsView({
       container: document.getElementById("labPageContent"),
@@ -784,6 +797,9 @@ function saveUserFormModal() {
     state.activeAthleteId = targetAth.id;
     state.activeTestId = targetAth.tests[targetAth.tests.length - 1]?.id || null;
   }
+  if (tags.length) {
+    state.labSettings.knownGroups = Array.from(new Set([...(state.labSettings.knownGroups || []), ...tags]));
+  }
   syncTeamPlannedRoundsForAllTags(targetAth, state.labSettings);
 
   document.getElementById("userFormModal").classList.add("hidden");
@@ -868,6 +884,7 @@ function setupSettingsAndCloudModal() {
     btn.onclick = () => {
       modal.querySelectorAll(".settings-tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
       const tab = btn.dataset.settab;
+      toggleElHidden("settingsTabGeneral", tab !== "general");
       toggleElHidden("settingsTabBackup", tab !== "backup");
       toggleElHidden("settingsTabBranding", tab !== "branding");
       toggleElHidden("settingsTabCloud", tab !== "cloud");
@@ -1526,7 +1543,7 @@ async function bootCloud() {
   cleanupExpiredLiveCaptures();
 }
 
-const CURRENT_APP_VERSION = "v2.2.2";
+const CURRENT_APP_VERSION = "v2.4.3";
 
 function showTemporaryAppToast(htmlMsg, { bg = "#0f1d2d", border = "#22c55e", durationMs = 5200 } = {}) {
   const existing = document.getElementById("appConfirmToast");
@@ -1690,7 +1707,7 @@ function registerPwaServiceWorker() {
 
   if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
 
-  navigator.serviceWorker.register("./sw.js?v=13", { updateViaCache: "none" }).then((reg) => {
+  navigator.serviceWorker.register("./sw.js?v=19", { updateViaCache: "none" }).then((reg) => {
     // Undgå falsk "Ny version klar"-loop når DevTools "Update on reload" er slået til eller samme version geninstalleres:
     const maybePromptForWorker = async (candidateWorker) => {
       if (!candidateWorker) return;
@@ -1738,10 +1755,14 @@ function registerPwaServiceWorker() {
 // ==================== BOOTSTRAP ====================
 (async function init() {
     window.addEventListener("hashchange", () => {
-    if (isIpadHelperMode() && !document.documentElement.classList.contains("is-ipad-mode")) {
+    if ((isIpadHelperMode() || isTmQrKioskMode()) && !document.documentElement.classList.contains("is-ipad-mode")) {
       window.location.reload();
     }
   });
+  if (isTmQrKioskMode()) {
+    await initTmQrKioskMode();
+    return;
+  }
   if (isIpadHelperMode()) {
     await initIpadHelperMode();
     return;
@@ -1755,6 +1776,8 @@ function registerPwaServiceWorker() {
   // Topbar navigation buttons + Back Button + Browser Popstate + Escape key
   document.getElementById("brandHomeBtn").onclick = () => navigateTo({ hub: null });
   document.getElementById("openTeamsFloorBtn").onclick = () => navigateTo({ hub: activeHubPage === "teams" ? null : "teams" });
+  const progNavBtn = document.getElementById("openProgramPageBtn");
+  if (progNavBtn) progNavBtn.onclick = () => navigateTo({ hub: activeHubPage === "program" ? null : "program" });
   document.getElementById("openLabPageBtn").onclick = () => navigateTo({ hub: activeHubPage === "lab" ? null : "lab" });
   const equipQcBtn = document.getElementById("openEquipQcPageBtn");
   if (equipQcBtn) equipQcBtn.onclick = () => navigateTo({ hub: activeHubPage === "qc" ? null : "qc" });

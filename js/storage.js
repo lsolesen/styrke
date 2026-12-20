@@ -6,7 +6,7 @@ import {
   evaluateVbtProfile,
   evaluateBodyweightExercise,
   evaluateHandDynamometer
-} from "./strength-vbt-engine.js?v=13";
+} from "./strength-vbt-engine.js?v=19";
 export const STORAGE_KEY = "styrke_vbt_lab_state_v1";
 export const APP_ID = "vih-styrke-vbt-lab";
 export const APP_NAME = "Styrke & VBT Lab";
@@ -985,6 +985,7 @@ export function ensureLabSettings(state) {
         (hasForceCurves && (!t._flightWindowFixedV44 || !t._qualityEngineV57 || !t._sjOnsetFixedV59 || !t._impulseCalibratedV60 || !t._adaptiveBwFixedV61 || !t._sjDetectFixedV63 || !t._cmjUnweightFixedV65));
       if (needsLegacyFix) {
         recomputeTestSessionMetrics(t, state.labSettings);
+        t._metricsReadyV36 = true;
         if (hasForceCurves) {
           t._flightWindowFixedV44 = true;
           t._qualityEngineV57 = true;
@@ -1385,6 +1386,9 @@ function buildCompactLocalStoragePointer(stateObj) {
     const slimSettings = { ...(stateObj.labSettings || {}) };
     if (slimSettings.branding && String(slimSettings.branding.customLogoDataUrl || "").length > 60000) {
       slimSettings.branding = { ...slimSettings.branding, customLogoDataUrl: "" };
+    }
+    if (slimSettings.programData && String(slimSettings.programData.programLogoDataUrl || "").length > 40000) {
+      slimSettings.programData = { ...slimSettings.programData, programLogoDataUrl: "" };
     }
     const slim = {
       appId: APP_ID,
@@ -2901,6 +2905,70 @@ export function mergeRemoteLabSettingsIntoLocal(localSettings, remoteSync, { del
   mergeStringSetField("knownTeamCategories");
   mergeStringSetField("dismissedMergePairs");
   mergeStringSetField("doNotMergeIds");
+
+  if (typeof remoteSync.orgName === "string" || typeof remoteSync.showLogoOnReport === "boolean" || typeof remoteSync.customLogoDataUrl === "string") {
+    localSettings.branding = localSettings.branding || { orgName: "", showLogoOnReport: true, customLogoDataUrl: "" };
+    if (remoteSync.orgName && (!localSettings.branding.orgName || !isLocalMetaDirty) && localSettings.branding.orgName !== remoteSync.orgName) {
+      localSettings.branding.orgName = remoteSync.orgName;
+      changed = true;
+    }
+    if (typeof remoteSync.showLogoOnReport === "boolean" && !isLocalMetaDirty && localSettings.branding.showLogoOnReport !== remoteSync.showLogoOnReport) {
+      localSettings.branding.showLogoOnReport = remoteSync.showLogoOnReport;
+      changed = true;
+    }
+    if (remoteSync.customLogoDataUrl && !localSettings.branding.customLogoDataUrl) {
+      localSettings.branding.customLogoDataUrl = remoteSync.customLogoDataUrl;
+      changed = true;
+    }
+  }
+
+  // Granular Cloud Sync merge for programData (templates + timestamped trainingMaxes)
+  if (remoteSync.programData && typeof remoteSync.programData === "object") {
+    localSettings.programData = localSettings.programData && typeof localSettings.programData === "object"
+      ? localSettings.programData
+      : { templates: [], activeTemplateByTeam: {}, trainingMaxes: {}, kioskPin: "1234", programLogoDataUrl: "", showWarmupOnPrint: false };
+    const lPd = localSettings.programData;
+    const rPd = remoteSync.programData;
+
+    if (Array.isArray(rPd.templates)) {
+      lPd.templates = Array.isArray(lPd.templates) ? lPd.templates : [];
+      for (const rTpl of rPd.templates) {
+        if (!rTpl?.id) continue;
+        const idx = lPd.templates.findIndex((t) => t.id === rTpl.id);
+        if (idx === -1) {
+          lPd.templates.push(JSON.parse(JSON.stringify(rTpl)));
+          changed = true;
+        } else if ((Number(rTpl.updatedAt) || 0) > (Number(lPd.templates[idx].updatedAt) || 0)) {
+          lPd.templates[idx] = JSON.parse(JSON.stringify(rTpl));
+          changed = true;
+        }
+      }
+    }
+    if (rPd.activeTemplateByTeam && typeof rPd.activeTemplateByTeam === "object") {
+      lPd.activeTemplateByTeam = { ...(lPd.activeTemplateByTeam || {}) };
+      for (const [tmTag, tplId] of Object.entries(rPd.activeTemplateByTeam)) {
+        if (tplId && (!lPd.activeTemplateByTeam[tmTag] || !isLocalMetaDirty) && lPd.activeTemplateByTeam[tmTag] !== tplId) {
+          lPd.activeTemplateByTeam[tmTag] = tplId;
+          changed = true;
+        }
+      }
+    }
+    if (rPd.trainingMaxes && typeof rPd.trainingMaxes === "object") {
+      lPd.trainingMaxes = { ...(lPd.trainingMaxes || {}) };
+      for (const [aid, rLiftMap] of Object.entries(rPd.trainingMaxes)) {
+        if (!rLiftMap || typeof rLiftMap !== "object") continue;
+        lPd.trainingMaxes[aid] = { ...(lPd.trainingMaxes[aid] || {}) };
+        for (const [lKey, rEntry] of Object.entries(rLiftMap)) {
+          if (!rEntry || typeof rEntry !== "object") continue;
+          const lEntry = lPd.trainingMaxes[aid][lKey];
+          if (!lEntry || (Number(rEntry.updatedAt) || 0) > (Number(lEntry.updatedAt) || 0)) {
+            lPd.trainingMaxes[aid][lKey] = JSON.parse(JSON.stringify(rEntry));
+            changed = true;
+          }
+        }
+      }
+    }
+  }
 
   return changed;
 }

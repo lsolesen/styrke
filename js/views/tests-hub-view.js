@@ -28,18 +28,18 @@ import {
   tagMatchesFilterOrScope,
   buildHierarchicalTagOptions,
   uid
-} from "../storage.js?v=13";
-import { renderTagPickerHtml, wireTagPicker } from "../tag-picker.js?v=13";
-import { captureCurrentFocusBeforeRender, restorePendingFocus } from "../focus-guard.js?v=13";
-import { attachDragSort } from "../dnd-sortable.js?v=13";
-import { openBatchFeedbackModal } from "./overview-report-view.js?v=13";
-import { renderTesterComboHtml, wireTesterCombo, registerTesterInSettings } from "../tester-combo.js?v=13";
+} from "../storage.js?v=19";
+import { renderTagPickerHtml, wireTagPicker } from "../tag-picker.js?v=19";
+import { captureCurrentFocusBeforeRender, restorePendingFocus } from "../focus-guard.js?v=19";
+import { attachDragSort } from "../dnd-sortable.js?v=19";
+import { openBatchFeedbackModal } from "./overview-report-view.js?v=19";
+import { renderTesterComboHtml, wireTesterCombo, registerTesterInSettings } from "../tester-combo.js?v=19";
 import {
   parseDelimitedCsvMatrix,
   extractDroppedFilesFromDataTransfer,
   isoDateToShortDanishRoundLabel,
   findTeamMergeSuggestions
-} from "../roster-importer.js?v=13";
+} from "../roster-importer.js?v=19";
 
 
 // Safe stubs for removed Kraftplatform/EzeJump modules
@@ -57,6 +57,7 @@ let filterTeamSex = ""; // '' | 'Mand' | 'Kvinde' | 'Begge'
 let filterTeamId = ""; // '' = Alle hold
 let filterRoundYear = "";
 let filterSearchText = "";
+let thSearchDebounceTimer = null;
 let testsSortBy = "date"; // 'date' | 'name'
 let testsSortDir = "desc"; // 'desc' | 'asc'
 const OVERVIEW_ROUNDS_STEP = 40;
@@ -1580,7 +1581,8 @@ export function renderTestsHubView({
     searchInpEl.oninput = (e) => {
       filterSearchText = e.target.value;
       if (!isTestOpened) overviewRoundsLimit = OVERVIEW_ROUNDS_STEP;
-      rerenderSelf();
+      if (thSearchDebounceTimer) clearTimeout(thSearchDebounceTimer);
+      thSearchDebounceTimer = setTimeout(() => rerenderSelf(), 140);
     };
   }
 

@@ -11,7 +11,7 @@ import {
   recordClearedMetricStamp,
   clearFieldTombstoneOnSet,
   uid
-} from "../storage.js?v=13";
+} from "../storage.js?v=19";
 import {
   DEFAULT_MVT_BY_EXERCISE,
   buildExerciseModuleSpec,
@@ -20,10 +20,10 @@ import {
   evaluateBodyweightExercise,
   evaluateHandDynamometer,
   renderLoadVelocitySvg
-} from "../strength-vbt-engine.js?v=13";
-import { captureCurrentFocusBeforeRender, restorePendingFocus } from "../focus-guard.js?v=13";
-import { attachDragSort } from "../dnd-sortable.js?v=13";
-import { renderTesterComboHtml, wireTesterCombo } from "../tester-combo.js?v=13";
+} from "../strength-vbt-engine.js?v=19";
+import { captureCurrentFocusBeforeRender, restorePendingFocus } from "../focus-guard.js?v=19";
+import { attachDragSort } from "../dnd-sortable.js?v=19";
+import { renderTesterComboHtml, wireTesterCombo } from "../tester-combo.js?v=19";
 
 let openEquipMenuModId = null;
 let pendingRemoveCardModId = null;

@@ -1,5 +1,5 @@
 // js/tag-picker.js — Hurtig, søgbar og hierarkisk Tag-/Hold-vælger (v54: mapper øverst, fuld liste uden 120-klip, og over-tags følger altid med i søgeresultater!)
-import { buildHierarchicalTagOptions, getNestedTagAncestors, normalizeNestedTagPath } from "./storage.js?v=13";
+import { buildHierarchicalTagOptions, getNestedTagAncestors, normalizeNestedTagPath } from "./storage.js?v=19";
 
 function esc(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -48,7 +48,7 @@ export function renderTagPickerHtml({
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(labelTxt)}</span>
         <span style="opacity:0.65;font-size:11px;flex-shrink:0;">▾</span>
       </button>
-      <div class="athlete-dd-menu tag-picker-menu hidden" data-tpmenu="${esc(id)}" style="position:absolute;top:calc(100% + 4px);left:0;min-width:285px;max-width:360px;z-index:80;padding:0;overflow:hidden;">
+      <div class="athlete-dd-menu tag-picker-menu hidden" data-tpmenu="${esc(id)}" style="position:absolute;top:calc(100% + 4px);left:0;min-width:285px;max-width:360px;max-height:none;z-index:650;padding:0;overflow:hidden;">
         <div style="padding:7px 8px;background:#f8fafc;border-bottom:1px solid #e2e8f0;">
           <input
             type="search"
@@ -185,7 +185,16 @@ export function wireTagPicker({
     if (isHidden) {
       searchInp.value = "";
       renderList("");
+      menu.style.left = "0";
+      menu.style.right = "auto";
       menu.classList.remove("hidden");
+      try {
+        const rect = menu.getBoundingClientRect();
+        if (rect.right > window.innerWidth - 12) {
+          menu.style.left = "auto";
+          menu.style.right = "0";
+        }
+      } catch {}
       setTimeout(() => searchInp.focus(), 10);
     }
   };

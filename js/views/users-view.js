@@ -2,12 +2,13 @@
 // - Filter på Hold, Kategori (fx Højskoleelev / Efterskoleelev), Køn & Søg
 // - Rigtige Hold/Tag-chips med × og "+ Hold ▾" popover-vælger (aldrig afskårne tekstbokse!)
 // - Fungerende "← Tilbage til Hold"-knap + genvej til at importere deltagere på holdet
-import { DEFAULT_CATEGORIES, DEFAULT_TEAM_CATEGORIES, getEffectiveTeamCategory, parseAthleteTags, normalizeNestedTagPath, getNestedTagAncestors, tagMatchesFilterOrScope, buildHierarchicalTagOptions, previewRenameTagAcrossWorkspace, renameTagAcrossWorkspace, syncTeamPlannedRoundsForAllTags } from "../storage.js?v=13";
-import { renderTagPickerHtml, wireTagPicker } from "../tag-picker.js?v=13";
-import { captureCurrentFocusBeforeRender, restorePendingFocus } from "../focus-guard.js?v=13";
+import { DEFAULT_CATEGORIES, DEFAULT_TEAM_CATEGORIES, getEffectiveTeamCategory, parseAthleteTags, normalizeNestedTagPath, getNestedTagAncestors, tagMatchesFilterOrScope, buildHierarchicalTagOptions, previewRenameTagAcrossWorkspace, renameTagAcrossWorkspace, syncTeamPlannedRoundsForAllTags } from "../storage.js?v=19";
+import { renderTagPickerHtml, wireTagPicker } from "../tag-picker.js?v=19";
+import { captureCurrentFocusBeforeRender, restorePendingFocus } from "../focus-guard.js?v=19";
 
 let showArchivedMode = false;
 let userSearch = "";
+let uvSearchDebounceTimer = null;
 let userTeamCategoryFilter = "";
 let userGroupFilter = "";
 let userCategoryFilter = "";
@@ -64,7 +65,8 @@ export function renderUsersView({
     document.addEventListener("pointerdown", (e) => {
       if (openTagPopoverAthId && !e.target?.closest?.(".user-tags-editor-wrap")) {
         openTagPopoverAthId = null;
-        document.querySelectorAll(".user-tag-popover").forEach((el) => el.classList.add("hidden"));
+        document.querySelectorAll(".user-tag-popover").forEach((el) => el.remove());
+        document.querySelectorAll(".user-add-tag-btn.is-open").forEach((b) => b.classList.remove("is-open"));
       }
       if (openDropdownAthId && !e.target?.closest?.(".user-tests-dd-wrap")) {
         openDropdownAthId = null;
@@ -93,9 +95,18 @@ export function renderUsersView({
         return userTeamCategoryFilter === "__none__" ? !ec : ec === userTeamCategoryFilter;
       })
     : teams;
+  const athleteLiveTags = [];
+  if (!userTeamCategoryFilter) {
+    for (const a of allAthletes) {
+      for (const t of parseAthleteTags(a.profile)) {
+        if (t) athleteLiveTags.push(t);
+      }
+    }
+  }
   const allTeamAndGroupTags = Array.from(new Set([
     ...teamsForDropdown.map((tm) => (tm.tag || tm.name || "").trim()),
-    ...(!userTeamCategoryFilter ? (state.labSettings?.knownGroups || []).map((g) => String(g || "").trim()) : [])
+    ...(!userTeamCategoryFilter ? (state.labSettings?.knownGroups || []).map((g) => String(g || "").trim()) : []),
+    ...athleteLiveTags
   ])).filter(Boolean);
   const hierarchicalTagOpts = buildHierarchicalTagOptions(allTeamAndGroupTags);
   if (userGroupFilter && userTeamCategoryFilter && !hierarchicalTagOpts.some((o) => o.low === normalizeNestedTagPath(userGroupFilter).toLowerCase())) {
@@ -299,42 +310,6 @@ export function renderUsersView({
                 <button type="button" class="user-add-tag-btn ${isTagPopOpen ? "is-open" : ""}" data-open-tagpop="${esc(ath.id)}">
                   + Hold ▾
                 </button>
-
-                ${isTagPopOpen ? `
-                  <div class="user-tag-popover">
-                    <div style="font-size:10.5px;font-weight:800;color:#64748b;text-transform:uppercase;padding:2px 6px 4px;">Tilknyt hold / nested tags:</div>
-                    <div style="padding:2px 4px 5px;">
-                      <input type="search" class="compact-input user-tag-pop-search-inp" data-tagpopsearch="${esc(ath.id)}" style="width:100%;height:26px;font-size:11.5px;" placeholder="Søg tag / hold..." autocomplete="off" />
-                    </div>
-                    <div class="user-tag-pop-list" data-tagpoplist="${esc(ath.id)}">
-                      ${hierarchicalTagOpts.length ? (() => {
-                        const nestedRoots = new Set(
-                          hierarchicalTagOpts.filter((o) => o.isParent || o.depth > 0).map((o) => (o.segs?.[0] || "").toLowerCase())
-                        );
-                        const orderedOpts = [
-                          ...hierarchicalTagOpts.filter((o) => nestedRoots.has((o.segs?.[0] || "").toLowerCase())),
-                          ...hierarchicalTagOpts.filter((o) => !nestedRoots.has((o.segs?.[0] || "").toLowerCase()))
-                        ];
-                        return orderedOpts.map((o) => {
-                          const hasIt = athTags.some((t) => t.toLowerCase() === o.low);
-                          const indentPx = o.depth > 0 ? Math.min(3, o.depth) * 12 : 0;
-                          const prefix = o.depth > 0 ? "↳ " : (o.isParent ? "📁 " : "🏟️ ");
-                          const lbl = o.depth > 0 ? o.shortLabel : o.value;
-                          return `
-                            <button type="button" class="user-tag-pop-opt ${hasIt ? "is-selected" : ""}" data-togtagath="${esc(ath.id)}" data-tagval="${esc(o.value)}" data-taglow="${esc(o.low)}" style="padding-left:${6 + indentPx}px;${o.isParent ? "font-weight:800;background:#f8fafc;" : ""}" title="${esc(o.value)}">
-                              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${prefix}${esc(lbl)}</span>
-                              <span>${hasIt ? "✓" : "+"}</span>
-                            </button>
-                          `;
-                        }).join("");
-                      })() : `<div class="help-text" style="padding:4px 6px;">Ingen hold oprettet endnu.</div>`}
-                    </div>
-                    <div style="border-top:1px dashed #cbd5e1;margin-top:5px;padding-top:6px;display:flex;gap:5px;">
-                      <input type="text" class="compact-input new-custom-tag-inp" data-newtaginp="${esc(ath.id)}" style="flex:1;height:27px;font-size:11.5px;" placeholder="+ Nyt tag (f.eks. VIES Fodbold/25/26)" autocomplete="off" />
-                      <button type="button" class="btn btn-primary btn-xs save-custom-tag-btn" data-athid="${esc(ath.id)}">Tilføj</button>
-                    </div>
-                  </div>
-                ` : ""}
               </div>
             </div>
 
@@ -392,7 +367,12 @@ export function renderUsersView({
 
   container.querySelector("#uvActiveTabBtn").onclick = () => { showArchivedMode = false;rerenderSelf(); };
   container.querySelector("#uvArchTabBtn").onclick = () => { showArchivedMode = true;rerenderSelf(); };
-  container.querySelector("#uvSearchInp").oninput = (e) => { userSearch = e.target.value; userRenderLimit = 120;rerenderSelf(); };
+  container.querySelector("#uvSearchInp").oninput = (e) => {
+    userSearch = e.target.value;
+    userRenderLimit = 120;
+    if (uvSearchDebounceTimer) clearTimeout(uvSearchDebounceTimer);
+    uvSearchDebounceTimer = setTimeout(() => rerenderSelf(), 140);
+  };
   const moreBtn = container.querySelector("#uvShowMoreUsersBtn");
   if (moreBtn) moreBtn.onclick = () => { userRenderLimit += 150; rerenderSelf(); };
   const allBtn = container.querySelector("#uvShowAllUsersBtn");
@@ -526,17 +506,147 @@ export function renderUsersView({
     };
   });
 
-  // Interactive Hold / Tag Chips & Popover wiring!
+  // Interactive Hold / Tag Chips & Single Floating Popover (instant open without re-rendering 120 rows!)
   const updateAthleteTags = (ath, nextTagsArray) => {
-    const clean = Array.from(new Set(nextTagsArray.map((t) => String(t || "").trim()).filter(Boolean)));
+    const clean = Array.from(new Set(nextTagsArray.map((t) => normalizeNestedTagPath(t)).filter(Boolean)));
     ath.profile.tags = clean;
     ath.profile.groupTag = clean.join(", ");
-    // Sync disciplineId & inherit any plannedRounds on teams matching the athlete's tags!
+    let metaAdded = false;
+    state.labSettings.knownGroups = Array.isArray(state.labSettings.knownGroups) ? state.labSettings.knownGroups : [];
+    const existingLows = new Set(state.labSettings.knownGroups.map((g) => String(g || "").toLowerCase()));
+    for (const tg of clean) {
+      if (!existingLows.has(tg.toLowerCase())) {
+        state.labSettings.knownGroups.push(tg);
+        existingLows.add(tg.toLowerCase());
+        metaAdded = true;
+      }
+    }
     const firstTm = teams.find((tm) => clean.some((t) => t.toLowerCase() === (tm.tag || tm.name || "").toLowerCase()));
     if (firstTm?.disciplineId) ath.profile.disciplineId = firstTm.disciplineId;
     syncTeamPlannedRoundsForAllTags(ath, state.labSettings);
     ath.updatedAt = Date.now();
-    onMutate({ athlete: ath, rerender: true });
+    onMutate({ athlete: ath, syncMeta: metaAdded, rerender: true });
+  };
+
+  const closeActiveTagPopovers = () => {
+    container.querySelectorAll(".user-tag-popover").forEach((el) => el.remove());
+    container.querySelectorAll(".user-add-tag-btn.is-open").forEach((b) => b.classList.remove("is-open"));
+  };
+
+  const mountTagPopoverForAthlete = (aid, anchorBtn) => {
+    closeActiveTagPopovers();
+    const ath = (state.athletes || []).find((a) => a.id === aid);
+    const wrap = anchorBtn?.closest(".user-tags-editor-wrap");
+    if (!ath || !wrap) return;
+    anchorBtn.classList.add("is-open");
+
+    const athTags = parseAthleteTags(ath.profile);
+    const nestedRoots = new Set(
+      hierarchicalTagOpts.filter((o) => o.isParent || o.depth > 0).map((o) => (o.segs?.[0] || "").toLowerCase())
+    );
+    const orderedOpts = [
+      ...hierarchicalTagOpts.filter((o) => nestedRoots.has((o.segs?.[0] || "").toLowerCase())),
+      ...hierarchicalTagOpts.filter((o) => !nestedRoots.has((o.segs?.[0] || "").toLowerCase()))
+    ];
+
+    const pop = document.createElement("div");
+    pop.className = "user-tag-popover";
+    pop.innerHTML = `
+      <div style="font-size:10.5px;font-weight:800;color:#64748b;text-transform:uppercase;padding:2px 6px 4px;">Tilknyt hold / nested tags:</div>
+      <div style="padding:2px 4px 5px;">
+        <input type="search" class="compact-input user-tag-pop-search-inp" style="width:100%;height:26px;font-size:11.5px;" placeholder="Søg tag / hold..." autocomplete="off" />
+      </div>
+      <div class="user-tag-pop-list" style="max-height:230px;overflow-y:auto;">
+        ${orderedOpts.length ? orderedOpts.map((o) => {
+          const hasIt = athTags.some((t) => t.toLowerCase() === o.low);
+          const indentPx = o.depth > 0 ? Math.min(3, o.depth) * 12 : 0;
+          const prefix = o.depth > 0 ? "↳ " : (o.isParent ? "📁 " : "🏟️ ");
+          const lbl = o.depth > 0 ? o.shortLabel : o.value;
+          return `
+            <button type="button" class="user-tag-pop-opt ${hasIt ? "is-selected" : ""}" data-togtagval="${esc(o.value)}" data-taglow="${esc(o.low)}" style="padding-left:${6 + indentPx}px;${o.isParent ? "font-weight:800;background:#f8fafc;" : ""}" title="${esc(o.value)}">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${prefix}${esc(lbl)}</span>
+              <span>${hasIt ? "✓" : "+"}</span>
+            </button>
+          `;
+        }).join("") : `<div class="help-text" style="padding:4px 6px;">Ingen hold oprettet endnu.</div>`}
+      </div>
+      <div style="border-top:1px dashed #cbd5e1;margin-top:5px;padding-top:6px;display:flex;gap:5px;">
+        <input type="text" class="compact-input new-custom-tag-inp" style="flex:1;height:27px;font-size:11.5px;" placeholder="+ Nyt tag (f.eks. VIH Styrketræning/Blok 2 F2027)" autocomplete="off" />
+        <button type="button" class="btn btn-primary btn-xs save-custom-tag-btn">Tilføj</button>
+      </div>
+    `;
+    wrap.appendChild(pop);
+
+    // Flip upward or leftward if near viewport edges
+    try {
+      const rect = pop.getBoundingClientRect();
+      if (rect.right > window.innerWidth - 12) {
+        pop.style.left = "auto";
+        pop.style.right = "0";
+      }
+      if (rect.bottom > window.innerHeight - 12 && rect.top > rect.height + 20) {
+        pop.style.top = "auto";
+        pop.style.bottom = "calc(100% + 5px)";
+      }
+    } catch {}
+
+    const sInp = pop.querySelector(".user-tag-pop-search-inp");
+    const listEl = pop.querySelector(".user-tag-pop-list");
+    if (sInp && listEl) {
+      sInp.onclick = (e) => e.stopPropagation();
+      sInp.oninput = () => {
+        const q = sInp.value.trim().toLowerCase();
+        const btns = Array.from(listEl.querySelectorAll("[data-togtagval]"));
+        if (!q) {
+          btns.forEach((b) => b.classList.remove("hidden"));
+          return;
+        }
+        const toks = q.split(/\s+/).filter(Boolean);
+        const showLows = new Set();
+        for (const b of btns) {
+          const low = b.dataset.taglow || "";
+          if (toks.every((t) => low.includes(t))) {
+            showLows.add(low);
+            for (const anc of getNestedTagAncestors(b.dataset.togtagval || "")) {
+              showLows.add(anc.toLowerCase());
+            }
+          }
+        }
+        btns.forEach((b) => b.classList.toggle("hidden", !showLows.has(b.dataset.taglow || "")));
+      };
+      setTimeout(() => sInp.focus(), 10);
+    }
+
+    pop.querySelectorAll("[data-togtagval]").forEach((optBtn) => {
+      optBtn.onclick = (e) => {
+        e.stopPropagation();
+        const tVal = optBtn.dataset.togtagval;
+        const cur = parseAthleteTags(ath.profile);
+        const exists = cur.some((x) => x.toLowerCase() === tVal.toLowerCase());
+        const next = exists ? cur.filter((x) => x.toLowerCase() !== tVal.toLowerCase()) : [...cur, tVal];
+        updateAthleteTags(ath, next);
+      };
+    });
+
+    const newInp = pop.querySelector(".new-custom-tag-inp");
+    const saveBtn = pop.querySelector(".save-custom-tag-btn");
+    const commitCustomTag = () => {
+      const val = normalizeNestedTagPath(newInp?.value || "");
+      if (!val) return;
+      openTagPopoverAthId = null;
+      closeActiveTagPopovers();
+      updateAthleteTags(ath, [...parseAthleteTags(ath.profile), val]);
+    };
+    if (saveBtn) saveBtn.onclick = (e) => { e.stopPropagation(); commitCustomTag(); };
+    if (newInp) {
+      newInp.onclick = (e) => e.stopPropagation();
+      newInp.onkeydown = (e) => {
+        if (e.key === "Enter" && newInp.value.trim()) {
+          e.preventDefault();
+          commitCustomTag();
+        }
+      };
+    }
   };
 
   container.querySelectorAll("[data-remtagath]").forEach((btn) => {
@@ -554,84 +664,22 @@ export function renderUsersView({
     btn.onclick = (e) => {
       e.stopPropagation();
       const aid = btn.dataset.openTagpop;
-      openTagPopoverAthId = openTagPopoverAthId === aid ? null : aid;
-      openDropdownAthId = null;
-      rerenderSelf();
-      if (openTagPopoverAthId) {
-        const sInp = container.querySelector(`[data-tagpopsearch="${openTagPopoverAthId}"]`);
-        if (sInp) setTimeout(() => sInp.focus(), 10);
-      }
-    };
-  });
-
-  container.querySelectorAll("[data-tagpopsearch]").forEach((sInp) => {
-    sInp.onclick = (e) => e.stopPropagation();
-    sInp.oninput = () => {
-      const aid = sInp.dataset.tagpopsearch;
-      const listEl = container.querySelector(`[data-tagpoplist="${aid}"]`);
-      if (!listEl) return;
-      const q = sInp.value.trim().toLowerCase();
-      const btns = Array.from(listEl.querySelectorAll("[data-togtagath]"));
-      if (!q) {
-        btns.forEach((b) => b.classList.remove("hidden"));
+      if (openTagPopoverAthId === aid) {
+        openTagPopoverAthId = null;
+        closeActiveTagPopovers();
         return;
       }
-      const toks = q.split(/\s+/).filter(Boolean);
-      const showLows = new Set();
-      for (const b of btns) {
-        const low = b.dataset.taglow || "";
-        if (toks.every((t) => low.includes(t))) {
-          showLows.add(low);
-          for (const anc of getNestedTagAncestors(b.dataset.tagval || "")) {
-            showLows.add(anc.toLowerCase());
-          }
-        }
-      }
-      btns.forEach((b) => b.classList.toggle("hidden", !showLows.has(b.dataset.taglow || "")));
+      openTagPopoverAthId = aid;
+      openDropdownAthId = null;
+      container.querySelectorAll(".user-tests-dd-menu").forEach((el) => el.classList.add("hidden"));
+      mountTagPopoverForAthlete(aid, btn);
     };
   });
 
-  container.querySelectorAll("[data-togtagath]").forEach((btn) => {
-    btn.onclick = (e) => {
-      e.stopPropagation();
-      const ath = (state.athletes || []).find((a) => a.id === btn.dataset.togtagath);
-      if (!ath) return;
-      const tVal = btn.dataset.tagval;
-      const cur = parseAthleteTags(ath.profile);
-      const exists = cur.some((x) => x.toLowerCase() === tVal.toLowerCase());
-      const next = exists
-        ? cur.filter((x) => x.toLowerCase() !== tVal.toLowerCase())
-        : [...cur, tVal];
-      updateAthleteTags(ath, next);
-    };
-  });
-
-  container.querySelectorAll(".save-custom-tag-btn").forEach((btn) => {
-    btn.onclick = (e) => {
-      e.stopPropagation();
-      const aid = btn.dataset.athid;
-      const ath = (state.athletes || []).find((a) => a.id === aid);
-      const inp = container.querySelector(`[data-newtaginp="${aid}"]`);
-      const val = (inp?.value || "").trim();
-      if (!ath || !val) return;
-      openTagPopoverAthId = null;
-      updateAthleteTags(ath, [...parseAthleteTags(ath.profile), val]);
-    };
-  });
-
-  container.querySelectorAll("[data-newtaginp]").forEach((inp) => {
-    inp.onkeydown = (e) => {
-      if (e.key === "Enter" && inp.value.trim()) {
-        e.preventDefault();
-        const aid = inp.dataset.newtaginp;
-        const ath = (state.athletes || []).find((a) => a.id === aid);
-        if (!ath) return;
-        const val = inp.value.trim();
-        openTagPopoverAthId = null;
-        updateAthleteTags(ath, [...parseAthleteTags(ath.profile), val]);
-      }
-    };
-  });
+  if (openTagPopoverAthId) {
+    const reopenBtn = container.querySelector(`[data-open-tagpop="${openTagPopoverAthId}"]`);
+    if (reopenBtn) mountTagPopoverForAthlete(openTagPopoverAthId, reopenBtn);
+  }
 
   container.querySelectorAll("[data-pickath]").forEach((btn) => {
     btn.onclick = () => onSelectAthleteTest && onSelectAthleteTest(btn.dataset.pickath, null, "data");

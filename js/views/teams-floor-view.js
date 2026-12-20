@@ -26,10 +26,10 @@ import {
   previewRenameTagAcrossWorkspace,
   renameTagAcrossWorkspace,
   uid
-} from "../storage.js?v=13";
-import { captureCurrentFocusBeforeRender, restorePendingFocus } from "../focus-guard.js?v=13";
-import { attachDragSort } from "../dnd-sortable.js?v=13";
-import { openBatchFeedbackModal } from "./overview-report-view.js?v=13";
+} from "../storage.js?v=19";
+import { captureCurrentFocusBeforeRender, restorePendingFocus } from "../focus-guard.js?v=19";
+import { attachDragSort } from "../dnd-sortable.js?v=19";
+import { openBatchFeedbackModal } from "./overview-report-view.js?v=19";
 import {
   parseDelimitedCsvMatrix,
   extractDroppedFilesFromDataTransfer,
@@ -40,7 +40,7 @@ import {
   normName,
   buildSharedTeamRosterPayload,
   applySharedTeamRosterPayload
-} from "../roster-importer.js?v=13";
+} from "../roster-importer.js?v=19";
 
 
 // Safe stubs for removed Kraftplatform/EzeJump modules
@@ -54,6 +54,7 @@ let activeSubTab = "teams_list"; // 'teams_list' | 'merge' | 'disciplines'
 
 // Teams top filter bar + create drawer
 let teamSearchQuery = "";
+let tmSearchDebounceTimer = null;
 let teamDiscFilter = "";
 let teamCategoryFilter = ""; // '' | 'VIH' | 'VIES' | 'Gymnasium' | 'Ekstern' | '__none__'
 let teamSexFilter = ""; // '' | 'Mand' | 'Kvinde' | 'Begge'
@@ -121,6 +122,7 @@ let manualOpenPicker = ""; // '' | 'keep' | 'merge'
 let mergeOutsideClickBound = false;
 let mergeNoticeMsg = "";
 let showDismissedMergeDrawer = false;
+let showLowPriorityMerges = false;
 
 // Disciplines tab state (100% unlocked)
 let showNewDisciplineForm = false;
@@ -338,6 +340,8 @@ export function renderTeamsFloorView({
   let hiddenMergeSuggestions = [];
   let lockedAthletesInScope = [];
   let totalMergeSuggestionsAll = 0;
+  let lowPrioMergeCount = 0;
+  let highPrioMergeCount = 0;
 
   if (activeSubTab === "merge") {
     mergeFilteredTeams = mergeCategoryFilter
@@ -361,7 +365,12 @@ export function renderTeamsFloorView({
 
     const mergeOpts = { labSettings: state.labSettings };
     const allIncDismissed = findTeamMergeSuggestions(mergePool, { ...mergeOpts, includeDismissed: true });
-    mergeSuggestions = allIncDismissed.filter((s) => !s.isDismissedPair && !s.isLockedPerson);
+    const allOpenSuggestions = allIncDismissed.filter((s) => !s.isDismissedPair && !s.isLockedPerson);
+    const highPrioSuggestions = allOpenSuggestions.filter((s) => s.priorityTier === "high");
+    const lowPrioSuggestions = allOpenSuggestions.filter((s) => s.priorityTier !== "high");
+    highPrioMergeCount = highPrioSuggestions.length;
+    lowPrioMergeCount = lowPrioSuggestions.length;
+    mergeSuggestions = showLowPriorityMerges ? allOpenSuggestions : highPrioSuggestions;
     hiddenMergeSuggestions = allIncDismissed.filter((s) => s.isDismissedPair || s.isLockedPerson);
     lockedAthletesInScope = mergePool.filter((a) => (state.labSettings?.doNotMergeIds || []).includes(String(a.id)));
     totalMergeSuggestionsAll = mergeSuggestions.length;
@@ -1152,8 +1161,23 @@ export function renderTeamsFloorView({
 
           <div class="mb-16">
             <div class="flex-between mb-8" style="gap:8px;flex-wrap:wrap;">
-              <h3 style="font-size:13.5px;margin:0;color:#0f1d2d;">⚡ Foreslåede koblinger (${mergeSuggestions.length})</h3>
-              <div class="btn-group">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h3 style="font-size:13.5px;margin:0;color:#0f1d2d;">
+                  ⚡ Prioriterede koblinger (${highPrioMergeCount})
+                </h3>
+                <span class="help-text" style="font-size:11.5px;">Fuldt navn, samme hold eller samme årgang</span>
+              </div>
+              <div class="btn-group" style="flex-wrap:wrap;">
+                ${lowPrioMergeCount > 0 ? `
+                  <button
+                    type="button"
+                    id="toggleLowPrioMergesBtn"
+                    class="btn ${showLowPriorityMerges ? "btn-primary" : "btn-secondary"} btn-xs"
+                    title="Vis eller skjul usikre fornavns-matches på tværs af forskellige årgange"
+                  >
+                    🔎 ${showLowPriorityMerges ? `Skjul fornavne på tværs af år (${lowPrioMergeCount})` : `Vis også fornavne på tværs af år (${lowPrioMergeCount})`}
+                  </button>
+                ` : ""}
                 ${(hiddenMergeSuggestions.length > 0 || lockedAthletesInScope.length > 0) ? `
                   <button type="button" id="toggleDismissedMergesBtn" class="btn ${showDismissedMergeDrawer ? "btn-primary" : "btn-secondary"} btn-xs">
                     🙈 Skjulte / fredede (${hiddenMergeSuggestions.length} par${lockedAthletesInScope.length ? ` · ${lockedAthletesInScope.length} låst` : ""})
@@ -1190,8 +1214,28 @@ export function renderTeamsFloorView({
                     ? "background:#fffbeb;color:#92400e;border:1px solid #fcd34d;"
                     : "background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;";
 
+                  const ctxBadgeStyle = sug.contextKind === "same_team"
+                    ? "background:#dcfce7;color:#166534;border:1px solid #86efac;"
+                    : sug.contextKind === "same_year"
+                    ? "background:#e0f2fe;color:#075985;border:1px solid #7dd3fc;"
+                    : sug.contextKind === "diff_year"
+                    ? "background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;"
+                    : "background:#f8fafc;color:#475569;border:1px solid #cbd5e1;";
+
+                  const reasonBadgeStyle = sug.isFullNameMatch
+                    ? "background:#ede9fe;color:#5b21b6;border:1px solid #c4b5fd;"
+                    : "";
+
+                  const cardAccentStyle = sug.dobStatus === "different"
+                    ? "border-left-color:#ef4444;background:#fffafa;"
+                    : sug.priorityTier !== "high"
+                    ? "border-left-color:#cbd5e1;background:#f8fafc;opacity:0.92;"
+                    : (sug.sameTeam || sug.isFullNameMatch)
+                    ? "border-left-color:#16a34a;"
+                    : "border-left-color:#0284c7;";
+
                   return `
-                    <div class="merge-sug-card" style="${sug.dobStatus === "different" ? "border-left-color:#ef4444;background:#fffafa;" : ""}">
+                    <div class="merge-sug-card" style="${cardAccentStyle}">
                       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:1;">
                         <div class="merge-profile-box is-keep">
                           <div class="flex-between" style="gap:6px;">
@@ -1215,7 +1259,8 @@ export function renderTeamsFloorView({
                           </div>
                         </div>
                         <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;">
-                          <span class="eze-match-badge m-fuzzy">${esc(sug.reason)}</span>
+                          <span class="eze-match-badge m-fuzzy" style="${reasonBadgeStyle}">${esc(sug.reason)}</span>
+                          ${sug.contextBadge ? `<span class="eze-match-badge" style="${ctxBadgeStyle}">${esc(sug.contextBadge)}</span>` : ""}
                           ${sug.dobBadge ? `<span class="eze-match-badge" style="${dobBadgeStyle}">${esc(sug.dobBadge)}</span>` : ""}
                         </div>
                       </div>
@@ -1230,7 +1275,7 @@ export function renderTeamsFloorView({
                   `;
                 }).join("")}
               </div>
-            ` : `<div class="help-text" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;">Ingen åbne dublet-forslag i dette udvalg${hiddenMergeSuggestions.length ? ` (${hiddenMergeSuggestions.length} skjult som "Skal ikke flettes")` : ""}. Brug manuel fletning herunder ved behov.</div>`}
+            ` : `<div class="help-text" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;">Ingen højt prioriterede dublet-forslag i dette udvalg${lowPrioMergeCount ? ` (<strong>${lowPrioMergeCount}</strong> løse fornavns-matches på tværs af forskellige årgange er gemt væk under filterknappen ovenfor)` : ""}${hiddenMergeSuggestions.length ? ` · ${hiddenMergeSuggestions.length} markeret "Skal ikke flettes"` : ""}.</div>`}
 
             ${showDismissedMergeDrawer && (hiddenMergeSuggestions.length > 0 || lockedAthletesInScope.length > 0) ? `
               <div class="inline-edit-drawer mt-10" style="background:#f8fafc;border-color:#cbd5e1;">
@@ -1687,7 +1732,11 @@ export function renderTeamsFloorView({
         rerenderSelf();
       };
     });
-    container.querySelector("#tmSearchInp").oninput = (e) => { teamSearchQuery = e.target.value; rerenderSelf(); };
+    container.querySelector("#tmSearchInp").oninput = (e) => {
+      teamSearchQuery = e.target.value;
+      if (tmSearchDebounceTimer) clearTimeout(tmSearchDebounceTimer);
+      tmSearchDebounceTimer = setTimeout(() => rerenderSelf(), 140);
+    };
     container.querySelector("#tmDiscFilterSel").onchange = (e) => { teamDiscFilter = e.target.value; rerenderSelf(); };
     const catFilterEl = container.querySelector("#tmCatFilterSel");
     if (catFilterEl) catFilterEl.onchange = (e) => { teamCategoryFilter = e.target.value; rerenderSelf(); };
@@ -2301,6 +2350,13 @@ export function renderTeamsFloorView({
       rerenderSelf();
     };
 
+    const togLowBtn = container.querySelector("#toggleLowPrioMergesBtn");
+    if (togLowBtn) {
+      togLowBtn.onclick = () => {
+        showLowPriorityMerges = !showLowPriorityMerges;
+        rerenderSelf();
+      };
+    }
     const togDismBtn = container.querySelector("#toggleDismissedMergesBtn");
     if (togDismBtn) {
       togDismBtn.onclick = () => {

@@ -1,11 +1,11 @@
 // js/views/profile-view.js — Styrke- & VBT-profil: Relativ Styrke, Træningszoner (60–90 % e1RM), Load-Velocity-grafer, Grebsasymmetri & Udvikling
-import { getAllTestModules } from "../storage.js?v=13";
+import { getAllTestModules } from "../storage.js?v=19";
 import {
   DEFAULT_MVT_BY_EXERCISE,
   TRAINING_ZONE_PCTS,
   evaluateVbtProfile,
   renderLoadVelocitySvg
-} from "../strength-vbt-engine.js?v=13";
+} from "../strength-vbt-engine.js?v=19";
 
 function esc(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

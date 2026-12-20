@@ -14,16 +14,17 @@
   <link rel="apple-touch-icon" href="assets/pwa-icon.svg" />
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
-  <link rel="stylesheet" href="css/base.css?v=13" />
-  <link rel="stylesheet" href="css/layout.css?v=13" />
-  <link rel="stylesheet" href="css/components.css?v=13" />
-  <link rel="stylesheet" href="css/charts.css?v=13" />
-  <link rel="stylesheet" href="css/feedback-print.css?v=13" media="all" />
+  <link rel="stylesheet" href="css/base.css?v=19" />
+  <link rel="stylesheet" href="css/layout.css?v=19" />
+  <link rel="stylesheet" href="css/components.css?v=19" />
+  <link rel="stylesheet" href="css/charts.css?v=19" />
+  <link rel="stylesheet" href="css/feedback-print.css?v=19" media="all" />
+  <link rel="stylesheet" href="css/program-print.css?v=19" media="all" />
   <!-- SheetJS for CSV / Excel team roster import & html2canvas for PNG export -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
   <script>
-    if (window.location.hash && window.location.hash.indexOf("ipad=") !== -1) {
+    if (window.location.hash && (window.location.hash.indexOf("ipad=") !== -1 || window.location.hash.indexOf("tmkiosk=") !== -1)) {
       document.documentElement.classList.add("is-ipad-mode");
     }
   </script>
@@ -81,6 +82,9 @@
         <button type="button" id="openUsersPageBtn" class="btn btn-secondary btn-sm topbar-nav-btn" title="Administrer aktive og arkiverede udøvere, kategorier og hold">
           👤 Udøvere
         </button>
+        <button type="button" id="openProgramPageBtn" class="btn btn-secondary btn-sm topbar-nav-btn" title="Ugeprogrammer, print af elevsedler og Træningsmaks (iPad)">
+          🗓️ Program
+        </button>
         <button type="button" id="openLabPageBtn" class="btn btn-secondary btn-sm topbar-nav-btn" title="Tværgående ranglister, scatterplots og fremgang">
           📊 Analyse
         </button>
@@ -133,6 +137,10 @@
 
     <section id="testsHubPageSection" class="users-page hidden no-print" aria-label="Testoversigt">
       <div id="testsHubPageContent"></div>
+    </section>
+
+    <section id="programPageSection" class="users-page hidden" aria-label="Træningsprogrammer">
+      <div id="programPageContent"></div>
     </section>
 
     <section id="labPageSection" class="users-page hidden no-print" aria-label="Tværgående laboratorieanalyse">
@@ -272,9 +280,9 @@
         <div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <h2 style="margin:0;">⚙️ Generelle indstillinger</h2>
-            <span class="badge badge-neutral mono">v2.2.2</span>
+            <span class="badge badge-neutral mono">v2.4.3</span>
           </div>
-          <div class="help-text mt-4">Backup, rapport-logo, Firebase Cloud (<code>styrke_lab_workspaces</code>) &amp; Papirkurv</div>
+          <div class="help-text mt-4">1RM-formel, branding, backup, Firebase Cloud (<code>styrke_lab_workspaces</code>) &amp; papirkurv</div>
         </div>
         <div style="display:flex;align-items:center;gap:6px;">
           <button type="button" id="manualCheckAppUpdateBtn" class="btn btn-secondary btn-xs">🔄 Opdatér app</button>
@@ -283,10 +291,34 @@
       </div>
 
       <div class="settings-tabs-bar">
-        <button type="button" class="settings-tab-btn" data-settab="backup">💾 Backup &amp; Data</button>
-        <button type="button" class="settings-tab-btn active" data-settab="branding">🎨 Branding &amp; Logo</button>
-        <button type="button" class="settings-tab-btn" data-settab="cloud">☁️ Cloud-synkronisering</button>
+        <button type="button" class="settings-tab-btn active" data-settab="general">⚙️ Generelt</button>
+        <button type="button" class="settings-tab-btn" data-settab="branding">🎨 Branding</button>
+        <button type="button" class="settings-tab-btn" data-settab="backup">💾 Data</button>
+        <button type="button" class="settings-tab-btn" data-settab="cloud">☁️ Cloud</button>
         <button type="button" class="settings-tab-btn" data-settab="trash">🗑️ Papirkurv <span id="settingsTrashCountBadge" class="badge badge-neutral" style="margin-left:4px;">0</span></button>
+      </div>
+
+      <!-- TAB: GENERELT (1RM-formel & Visning af eksempler) -->
+      <div id="settingsTabGeneral" class="modal-body">
+        <div class="flex-between mb-12" style="padding-bottom:12px;border-bottom:1px dashed var(--border-color);gap:12px;">
+          <div>
+            <strong>📐 1RM-beregningsformel (Submaksimal RM-test &amp; AMRAP)</strong>
+            <div class="help-text">Vælg mellem Epley (<code>w · (1 + r/30)</code>) og Brzycki (<code>w · 36/(37−r)</code>). Ved 1 rep gælder altid eksakt <code>1RM = vægt</code>.</div>
+          </div>
+          <select id="settingsRmFormulaSel" class="select-input" style="width:auto;min-width:155px;font-weight:800;">
+            <option value="epley">Epley (Standard)</option>
+            <option value="brzycki">Brzycki</option>
+          </select>
+        </div>
+        <div class="flex-between">
+          <div>
+            <strong>Vis eksempeludøver (Mikkel)</strong>
+            <div class="help-text">Slå fra når du kun vil se dine egne rigtige hold og udøvere i oversigter, programmer og analyser.</div>
+          </div>
+          <label class="checkbox-inline" style="font-weight:700;white-space:nowrap;">
+            <input type="checkbox" id="settingsShowExamplesToggle" checked /> Vis eksempler
+          </label>
+        </div>
       </div>
 
       <!-- TAB: BACKUP & DATA -->
@@ -321,38 +353,19 @@
         </div>
       </div>
 
-      <!-- TAB: BRANDING & LOGO -->
-      <div id="settingsTabBranding" class="modal-body">
-                <div class="flex-between mb-12" style="padding-bottom:10px;border-bottom:1px dashed var(--border-color);">
-          <div>
-            <strong>📐 1RM-beregningsformel (Submaksimal RM-test)</strong>
-            <div class="help-text">Vælg mellem Epley (<code>w · (1 + r/30)</code>) og Brzycki (<code>w · 36/(37−r)</code>). Ved 1 rep gælder altid eksakt <code>1RM = vægt</code>.</div>
-          </div>
-          <select id="settingsRmFormulaSel" class="select-input" style="width:auto;min-width:150px;font-weight:800;">
-            <option value="epley">Epley (Standard)</option>
-            <option value="brzycki">Brzycki</option>
-          </select>
-        </div>
+      <!-- TAB: BRANDING -->
+      <div id="settingsTabBranding" class="modal-body hidden">
         <div class="form-field mb-12">
-          <label for="brandOrgNameInp">Testcenter / Skolenavn på Feedbackarket</label>
+          <label for="brandOrgNameInp">Testcenter / Skolenavn på Feedbackark &amp; Program</label>
           <input id="brandOrgNameInp" type="text" class="text-input" placeholder="Vejle Idrætsskolers Testcenter" />
         </div>
         <div class="flex-between mb-12">
           <div>
-            <strong>Vis logo i øverste højre hjørne på Feedbackarket</strong>
-            <div class="help-text">Skalerer automatisk så PNG/SVG står skarpt på A4 PDF og PNG.</div>
+            <strong>Vis logo på Feedbackark &amp; Ugeprogrammer</strong>
+            <div class="help-text">Skalerer automatisk så PNG/SVG står skarpt på A4 PDF, print og PNG.</div>
           </div>
-          <label class="checkbox-inline" style="font-weight:700;">
+          <label class="checkbox-inline" style="font-weight:700;white-space:nowrap;">
             <input type="checkbox" id="brandShowLogoToggle" checked /> Vis logo
-          </label>
-        </div>
-        <div class="flex-between mb-12" style="padding-top:8px;border-top:1px dashed var(--border-color);">
-          <div>
-            <strong>Vis eksempeludøver (Mikkel)</strong>
-            <div class="help-text">Slå fra når du kun vil se dine egne rigtige hold og udøvere.</div>
-          </div>
-          <label class="checkbox-inline" style="font-weight:700;">
-            <input type="checkbox" id="settingsShowExamplesToggle" checked /> Vis eksempler
           </label>
         </div>
         <div class="logo-preview-card mb-12">
@@ -471,6 +484,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=13"></script>
+  <script type="module" src="js/app.js?v=19"></script>
 </body>
 </html>
